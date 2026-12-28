@@ -110,7 +110,7 @@ input[type=email],input[type=password]{width:100%;height:48px;border:1.5px solid
 <div class="act"><button type="button" class="sec" id="uX">Volver a la calculadora</button></div>
 </div>
 <div id="calc">
-<nav class="tabs"><a href="#dosis" id="tD">Dosis alimento</a><a href="#biomasa" id="tB">Biomasa</a></nav>
+<nav class="tabs"><a href="#dosis" id="tD">Dosis alimento</a><a href="#biomasa" id="tB">Biomasa</a><a href="#seguimiento" id="tS">Seguimiento</a></nav>
 
 <div id="vD">
 <section class="card">
@@ -165,6 +165,39 @@ select:focus-visible{outline:3px solid var(--cel);outline-offset:2px}
 <div class="seg" role="group" id="bTab"><button type="button" data-t="2" aria-pressed="false">2 g</button><button type="button" data-t="2.5" aria-pressed="false">2,5 g</button><button type="button" data-t="3" aria-pressed="true">3 g</button><button type="button" data-t="4" aria-pressed="false">4 g</button></div>
 </section>
 <section id="bOut"><div class="card empty">Elija sector y piscina, e ingrese peso y kg de alimento.</div></section>
+</div>
+<div id="vS" hidden>
+<style>
+main.ancho{max-width:960px}
+.tw{overflow-x:auto}
+.tw table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw th{background:#C8102E;color:#fff;font-size:12px;line-height:1.2;padding:8px;text-align:right;vertical-align:bottom;white-space:normal}
+.tw td{padding:8px;text-align:right;border-bottom:1px solid var(--line)}
+.tw th:first-child,.tw td:first-child{text-align:left;position:sticky;left:0;font-weight:700}
+.tw td:first-child{background:var(--panel)}
+.card.tw{padding:0}
+.gp,.pp{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pp{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));margin-top:10px}
+.gp button,.pp button,#sVer{border:1.5px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font-weight:600;cursor:pointer;min-height:46px;line-height:1.15}
+.gp button small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
+.gp button[aria-pressed=true],.pp button[aria-pressed=true]{background:#C8102E;border-color:#C8102E;color:#fff}
+.gp button[aria-pressed=true] small{color:#FFECEB}
+#sVer{width:100%;margin-top:14px}
+@media (min-width:700px){.gp{grid-template-columns:repeat(6,minmax(0,1fr))}}
+</style>
+<section class="card">
+<div class="row">
+<div class="f" style="margin:0"><label for="sCorte">Fecha de corte</label><select id="sCorte"></select></div>
+<div class="f" style="margin:0"><label for="sSec">Sector</label><select id="sSec"></select></div>
+</div>
+<div class="f" style="margin:14px 0 0"><label>Grupo por peso</label><div class="gp" id="sGru" role="group" aria-label="Grupo por peso"></div></div>
+<button type="button" id="sVer" aria-expanded="false" aria-controls="sPan">Elegir piscinas</button>
+<div id="sPan" hidden><div class="pp" id="sPis" role="group" aria-label="Piscinas"></div><button type="button" class="lnk" id="sLim">Quitar selección</button></div>
+</section>
+<section id="sOut"></section>
+<p class="note" id="sNota" hidden>% sup. consumo: población estimada con el alimento del día y la tabla %BW del incremento semanal, sobre lo sembrado. Si falta el peso de la semana anterior, el incremento es el de dos semanas dividido para 2. En el resumen, peso e incremento son promedios simples; % sup. consumo y Lbr/ha se calculan sobre el total de las piscinas con dato.</p>
+<div class="act"><button type="button" class="sec" id="sAct">Actualizar datos</button></div>
+<p class="note" id="sMsg" role="status"></p>
 </div>
 </main>
 <style>
@@ -307,6 +340,7 @@ document.querySelectorAll('#bTab button').forEach(b=>b.addEventListener('click',
 
 /* Ingreso, datos y grabación */
 const API=window.SP_SERVICIO||'',SK='tenbar-sesion';
+let SG=null,sPide=0,sGrupo='';const sSel=new Set();
 const ERR={codigo:'Código incorrecto o vencido. Genere uno nuevo.',usuario:'Revise el nombre y el usuario (3 a 60 caracteres, sin espacios ni tildes).',debil:'La contraseña debe tener mínimo 8 caracteres, con letras y números.',existe:'Ese usuario ya existe.',clave:'Usuario o contraseña incorrectos.',sesion:'La sesión terminó. Ingrese de nuevo.',ocupado:'La hoja está ocupada. Intente de nuevo.',permiso:'Su usuario no puede grabar esta dieta.',interno:'El servicio devolvió un error. Intente de nuevo.',red:'Sin conexión con el servicio. Intente de nuevo.'};
 const msgErr=r=>r.error==='bloqueado'?'Demasiados intentos. Espere '+r.min+' minutos.':ERR[r.error]||ERR.interno;
 async function pedir(q){try{const r=await fetch(API,{method:'POST',body:JSON.stringify(q),redirect:'follow',credentials:'omit'});return await r.json()}catch(e){return{ok:false,error:'red'}}}
@@ -328,7 +362,7 @@ function cargar(){
 }
 function salir(msg){
   try{localStorage.removeItem(SK);localStorage.removeItem('tenbar-dosis');localStorage.removeItem('tenbar-biomasa')}catch(e){}
-  USR=null;vista(false);$('uI').replaceChildren();$('uC').value='';SEC={};BW={};rPlan=null;bPis=null;['rPeso','rCrec','rAnim','bPeso','bKg','lC'].forEach(k=>$(k).value='');
+  USR=null;SG=null;sGrupo='';sSel.clear();$('sPan').hidden=true;sDraw();$('sMsg').textContent='';vista(false);$('uI').replaceChildren();$('uC').value='';SEC={};BW={};rPlan=null;bPis=null;['rPeso','rCrec','rAnim','bPeso','bKg','lC'].forEach(k=>$(k).value='');
   $('rOut').innerHTML='';$('bOut').innerHTML='';$('rMsg').textContent='';
   $('app').hidden=true;$('lg').hidden=false;$('lM').textContent=msg||'';
 }
@@ -380,7 +414,7 @@ $('lF').addEventListener('submit',async e=>{e.preventDefault();
   const r=await pedir({a:'entrar',u:$('lU').value,c:$('lC').value});
   $('lB').disabled=false;
   if(!r.ok){$('lM').textContent=msgErr(r);return}
-  $('lC').value='';$('lM').textContent='';guardar(r);cargar();
+  $('lC').value='';$('lM').textContent='';guardar(r);cargar();route();
 });
 $('rSave').addEventListener('click',async()=>{
   if(!rPlan){$('rMsg').textContent='Complete los datos antes de grabar.';return}
@@ -400,8 +434,57 @@ async function refrescar(){
 USR=sesion();
 if(USR){cargar();if(API)refrescar()}else salir();
 
+/* Hoja Seguimiento: cortes semanales que llegan del servicio. No se guardan en el teléfono. */
+const fCorta=s=>{const d=parseD(s);return d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear()};
+/* Grupos por peso actual: cada límite superior entra en su grupo (5 g es "1 a 5"; 20 g es "15 a 20"). */
+const GRUPOS=[['','Todas',()=>true],['a','1 a 5 g',w=>w!==null&&w>=1&&w<=5],['b','5 a 10 g',w=>w>5&&w<=10],['c','10 a 15 g',w=>w>10&&w<=15],['d','15 a 20 g',w=>w>15&&w<=20],['e','Más de 20 g',w=>w>20]];
+function sDraw(){
+  if(!SG){$('sCorte').innerHTML=$('sSec').innerHTML=$('sGru').innerHTML=$('sPis').innerHTML='';$('sOut').innerHTML='';$('sNota').hidden=true;return}
+  const cortes=[...new Set(SG.filas.map(f=>f[0]))].sort().reverse(),c=cortes.includes($('sCorte').value)?$('sCorte').value:cortes[0];
+  const secs=Object.keys(SEC),k=secs.includes($('sSec').value)?$('sSec').value:secs[0];
+  $('sCorte').innerHTML=cortes.map(x=>`<option value="${x}"${x===c?' selected':''}>${fCorta(x)}</option>`).join('');
+  $('sSec').innerHTML=secs.map(x=>`<option${x===k?' selected':''}>${x}</option>`).join('');
+  const todas=SG.filas.filter(f=>f[0]===c&&f[1]===k);
+  $('sGru').innerHTML=GRUPOS.map(([id,t,en])=>`<button type="button" data-g="${id}" aria-pressed="${id===sGrupo}">${t}<small>${todas.filter(f=>en(f[5])).length} pisc.</small></button>`).join('');
+  const en=GRUPOS.find(g=>g[0]===sGrupo)[2],grupo=todas.filter(f=>en(f[5])),esc=p=>p.replace(/[<>&"]/g,'');
+  const elegidas=grupo.filter(f=>sSel.has(f[2])),filas=elegidas.length?elegidas:grupo;
+  $('sPis').innerHTML=grupo.map(f=>`<button type="button" data-p="${esc(f[2])}" aria-pressed="${sSel.has(f[2])}">${esc(f[2])}</button>`).join('');
+  $('sVer').textContent=elegidas.length?'Piscinas elegidas: '+elegidas.length+' de '+grupo.length:'Elegir piscinas';
+  $('sNota').hidden=!filas.length;
+  if(!filas.length){$('sOut').innerHTML='<div class="card empty">No hay piscinas para esta selección.</div>';return}
+  const fin=parseD(c);fin.setDate(fin.getDate()+6);const hasta=iso(fin);
+  const v=(x,d)=>x===null?'–':n(x,d),dec=x=>x===null?'–':n(x,x%1?1:0),med=a=>a.length?a.reduce((t,x)=>t+x,0)/a.length:null;
+  let sacos=0,sug=0,nSug=0,comp=0,ha=0,vivos=0,semTot=0,libras=0,haLb=0;const pesos=[],incs=[];
+  const tr=filas.map(([,,p,p2,p1,w,s,dias,semb])=>{
+    const h=((SEC[k]||[]).find(x=>String(x[0])===p)||[])[1]??null;
+    const inc=w===null?null:p1!==null?w-p1:p2!==null?(w-p2)/2:null;
+    const pc=inc!==null&&s!==null?interp(BW[tablaDe(inc)],w):null,anim=pc?s*SACO/(pc/100)*1000/w:null;
+    const sup=anim!==null&&semb?anim/semb*100:null,lb=pc?s*SACO/(pc/100)*LB:null,lbha=lb!==null&&h?lb/h:null;
+    const d=SG.dosis.filter(x=>x[1]===k&&x[2]===p&&x[0]>=c&&x[0]<=hasta),ds=d.length?med(d.map(x=>x[3])):null;
+    sacos+=s||0;ha+=h||0;if(ds!==null&&s!==null){sug+=ds;comp+=s;nSug++}
+    if(w!==null)pesos.push(w);if(inc!==null)incs.push(inc);
+    if(sup!==null){vivos+=anim;semTot+=semb}if(lbha!==null){libras+=lb;haLb+=h}
+    return `<tr><td>${esc(p)}</td><td>${dec(h)}</td><td>${dec(w)}</td><td>${dec(inc)}</td><td>${dec(s)}</td><td>${v(ds,1)}</td><td>${sup===null?'–':n(sup,0)+' %'}</td><td>${v(lbha,0)}</td><td>${dec(dias)}</td><td>${semb!==null&&h?n(semb/h,0):'–'}</td></tr>`}).join('');
+  const kpi=(t,x,m)=>`<div${m?' class="main"':''}><span>${t}</span><b>${x}</b></div>`;
+  $('sOut').innerHTML=`<div class="kpi" style="margin-bottom:14px">${kpi('Piscinas · hectáreas',filas.length+' · '+n(ha,0),1)}${kpi('Sacos por día',dec(Math.round(sacos*10)/10))}${kpi('Peso promedio',pesos.length?n(med(pesos),1)+' g':'–')}${kpi('Incremento promedio',incs.length?n(med(incs),1)+' g':'–',1)}${kpi('% sup. consumo',semTot?n(vivos/semTot*100,0)+' %':'–',1)}${kpi('Lbr/ha consumo',haLb?n(libras/haLb,0):'–')}${nSug?kpi(`Sacos actual vs. sugerido (${nSug} pisc.)`,n(comp/sug*100,0)+' %'):''}</div><div class="card tw"><table><thead><tr><th>Ps</th><th>Has</th><th>Peso g</th><th>Inc. sem. g</th><th>Sacos actual</th><th>Sacos sugerido</th><th>% sup. consumo</th><th>Lbr/ha consumo</th><th>Días</th><th>Sembrados /ha</th></tr></thead><tbody>${tr}</tbody></table></div>`;
+}
+$('sGru').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sGrupo=b.dataset.g;sSel.clear();sDraw();$('sGru').querySelector('[data-g="'+sGrupo+'"]').focus()});
+$('sPis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.p;sSel.has(p)?sSel.delete(p):sSel.add(p);sDraw();$('sPis').querySelector('[data-p="'+p+'"]').focus()});
+$('sVer').addEventListener('click',()=>{const a=$('sPan').hidden;$('sPan').hidden=!a;$('sVer').setAttribute('aria-expanded',a)});
+$('sLim').addEventListener('click',()=>{sSel.clear();sDraw()});
+async function cargaSeg(){
+  if(!USR||!API)return;
+  const id=++sPide;$('sMsg').textContent='Cargando…';
+  const r=await pedir({a:'seguimiento',t:USR.token});
+  if(id!==sPide||!USR)return;
+  if(!r.ok){if(r.error==='sesion')salir(msgErr(r));else $('sMsg').textContent=msgErr(r);return}
+  SG=r;$('sMsg').textContent='';sDraw();
+}
+$('sCorte').addEventListener('change',sDraw);$('sSec').addEventListener('change',()=>{sSel.clear();sDraw()});
+$('sAct').addEventListener('click',cargaSeg);
+
 /* Navegación y pantalla completa */
-function route(){const v=location.hash==='#biomasa'?'B':'D';['D','B'].forEach(k=>{$('v'+k).hidden=k!==v;if(k===v)$('t'+k).setAttribute('aria-current','page');else $('t'+k).removeAttribute('aria-current')})}
+function route(){const v=location.hash==='#biomasa'?'B':location.hash==='#seguimiento'?'S':'D';['D','B','S'].forEach(k=>{$('v'+k).hidden=k!==v;if(k===v)$('t'+k).setAttribute('aria-current','page');else $('t'+k).removeAttribute('aria-current')});document.querySelector('main').classList.toggle('ancho',v==='S');if(v==='S'&&!SG)cargaSeg()}
 addEventListener('hashchange',route);route();
 const de=document.documentElement;
 if(document.fullscreenEnabled||document.webkitFullscreenEnabled)$('fs').hidden=false;
