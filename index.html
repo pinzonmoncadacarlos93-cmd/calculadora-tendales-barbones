@@ -197,7 +197,6 @@ main.ancho{max-width:960px}
 <div id="sPan" hidden><div class="pp" id="sPis" role="group" aria-label="Piscinas"></div><button type="button" class="lnk" id="sLim">Quitar selección</button></div>
 </section>
 <section id="sOut"></section>
-<p class="note" id="sNota" hidden>% sup. consumo: población estimada con el alimento del día y la tabla %BW del incremento semanal, sobre lo sembrado. Si falta el peso de la semana anterior, el incremento es el de dos semanas dividido para 2. En el resumen, peso e incremento son promedios simples; % sup. consumo y Lbr/ha se calculan sobre el total de las piscinas con dato.</p>
 <div class="act"><button type="button" class="sec" id="sAct">Actualizar datos</button></div>
 <p class="note" id="sMsg" role="status"></p>
 </div>
@@ -437,7 +436,7 @@ const fCorta=s=>{const d=parseD(s);return d.getDate()+' '+MES[d.getMonth()]+' '+
 /* Grupos por peso actual: cada límite superior entra en su grupo (5 g es "1 a 5"; 20 g es "15 a 20"). */
 const GRUPOS=[['','Todas',()=>true],['a','1 a 5 g',w=>w!==null&&w>=1&&w<=5],['b','5 a 10 g',w=>w>5&&w<=10],['c','10 a 15 g',w=>w>10&&w<=15],['d','15 a 20 g',w=>w>15&&w<=20],['e','Más de 20 g',w=>w>20]];
 function sDraw(){
-  if(!SG){$('sCorte').innerHTML=$('sSec').innerHTML=$('sGru').innerHTML=$('sPis').innerHTML='';$('sOut').innerHTML='';$('sNota').hidden=true;return}
+  if(!SG){$('sCorte').innerHTML=$('sSec').innerHTML=$('sGru').innerHTML=$('sPis').innerHTML='';$('sOut').innerHTML='';return}
   const cortes=[...new Set(SG.filas.map(f=>f[0]))].sort().reverse(),c=cortes.includes($('sCorte').value)?$('sCorte').value:cortes[0];
   const secs=Object.keys(SEC),k=secs.includes($('sSec').value)?$('sSec').value:secs[0];
   $('sCorte').innerHTML=cortes.map(x=>`<option value="${x}"${x===c?' selected':''}>${fCorta(x)}</option>`).join('');
@@ -448,7 +447,7 @@ function sDraw(){
   const elegidas=grupo.filter(f=>sSel.has(f[2])),filas=elegidas.length?elegidas:grupo;
   $('sPis').innerHTML=grupo.map(f=>`<button type="button" data-p="${esc(f[2])}" aria-pressed="${sSel.has(f[2])}">${esc(f[2])}</button>`).join('');
   $('sVer').textContent=elegidas.length?'Piscinas elegidas: '+elegidas.length+' de '+grupo.length:'Elegir piscinas';
-  $('sNota').hidden=!filas.length;
+  
   if(!filas.length){$('sOut').innerHTML='<div class="card empty">No hay piscinas para esta selección.</div>';return}
   const fin=parseD(c);fin.setDate(fin.getDate()+6);const hasta=iso(fin);
   const v=(x,d)=>x===null?'–':n(x,d),dec=x=>x===null?'–':n(x,x%1?1:0),med=a=>a.length?a.reduce((t,x)=>t+x,0)/a.length:null;
